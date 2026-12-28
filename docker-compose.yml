@@ -1,0 +1,81 @@
+version: "3.9"
+
+services:
+  postgres-primary:
+    image: postgres:16-alpine
+    container_name: dr-postgres-aws-primary
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: multicloud_dr
+      POSTGRES_USER: dradmin
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ChangeMePrimary123!}
+    ports:
+      - "5432:5432"
+    volumes:
+      - primary_pgdata:/var/lib/postgresql/data
+      - ./infra/sql/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U dradmin -d multicloud_dr"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  postgres-standby:
+    image: postgres:16-alpine
+    container_name: dr-postgres-azure-standby
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: multicloud_dr_standby
+      POSTGRES_USER: dradmin
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ChangeMeStandby123!}
+    ports:
+      - "5433:5432"
+    volumes:
+      - standby_pgdata:/var/lib/postgresql/data
+      - ./infra/sql/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U dradmin -d multicloud_dr_standby"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: dr-backend-api
+    restart: unless-stopped
+    depends_on:
+      postgres-primary:
+        condition: service_healthy
+      postgres-standby:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+psycopg2://dradmin:${POSTGRES_PASSWORD:-ChangeMePrimary123!}@postgres-primary:5432/multicloud_dr
+      AWS_ENABLED: ${AWS_ENABLED:-false}
+      AWS_REGION: ${AWS_REGION:-ap-south-1}
+      AWS_S3_BACKUP_BUCKET: ${AWS_S3_BACKUP_BUCKET:-}
+      AZURE_ENABLED: ${AZURE_ENABLED:-false}
+      AZURE_REGION: ${AZURE_REGION:-centralindia}
+      TARGET_RTO_SECONDS: 900
+      TARGET_RPO_SECONDS: 300
+    ports:
+      - "8000:8000"
+    volumes:
+      - dr_snapshots:/app/snapshots
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: dr-frontend-dashboard
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "5173:80"
+
+volumes:
+  primary_pgdata:
+  standby_pgdata:
+  dr_snapshots:

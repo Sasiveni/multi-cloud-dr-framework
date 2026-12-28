@@ -1,0 +1,893 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Multi-Cloud Disaster Recovery & Business Continuity Framework</title>
+  <style>
+    :root {
+      --bg: #07111d;
+      --bg-elev: #0c1b2d;
+      --bg-card: #10243a;
+      --bg-hover: #152f4b;
+      --border: #1e3a5f;
+      --text: #e6f0fa;
+      --muted: #8aa4c2;
+      --accent: #38bdf8;
+      --aws: #f59e0b;
+      --azure: #10b981;
+      --danger: #ef4444;
+      --warn: #f59e0b;
+      --ok: #10b981;
+      --purple: #a78bfa;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: radial-gradient(circle at top right, #0d2238 0%, var(--bg) 55%);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+    }
+    /* Sidebar */
+    .sidebar {
+      width: 260px;
+      background: #081524;
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      position: fixed;
+      top: 0; bottom: 0; left: 0;
+      padding: 20px 14px;
+      z-index: 20;
+    }
+    .brand {
+      padding: 4px 10px 18px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 16px;
+    }
+    .brand .eyebrow {
+      font-size: 10px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--accent);
+      font-weight: 700;
+    }
+    .brand h1 { font-size: 16px; margin-top: 4px; line-height: 1.3; font-weight: 700; }
+    .brand .sub { font-size: 11px; color: var(--muted); margin-top: 4px; }
+    .nav { display: flex; flex-direction: column; gap: 4px; flex: 1; overflow-y: auto; }
+    .nav button {
+      width: 100%;
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--muted);
+      padding: 10px 12px;
+      border-radius: 9px;
+      text-align: left;
+      font-size: 13.5px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      transition: all 0.15s;
+    }
+    .nav button:hover { background: var(--bg-elev); color: var(--text); }
+    .nav button.active {
+      background: linear-gradient(90deg, rgba(56,189,248,0.16), rgba(56,189,248,0.04));
+      border-color: rgba(56,189,248,0.35);
+      color: #fff;
+      font-weight: 600;
+    }
+    .sidebar-foot {
+      border-top: 1px solid var(--border);
+      padding: 12px 10px 0;
+      font-size: 11px;
+      color: var(--muted);
+    }
+    .sidebar-foot a { color: var(--accent); text-decoration: none; }
+    /* Main */
+    .main {
+      margin-left: 260px;
+      flex: 1;
+      padding: 24px 30px 60px;
+      max-width: 1420px;
+      width: 100%;
+    }
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      margin-bottom: 22px;
+      flex-wrap: wrap;
+    }
+    .topbar h2 { font-size: 22px; font-weight: 700; }
+    .topbar p { font-size: 13px; color: var(--muted); margin-top: 3px; }
+    .topbar-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 7px;
+      padding: 6px 12px; border-radius: 999px;
+      font-size: 12px; font-weight: 600;
+      border: 1px solid var(--border);
+      background: var(--bg-elev);
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); display: inline-block; }
+    .dot.aws { background: var(--aws); }
+    .dot.azure { background: var(--azure); }
+    .dot.danger { background: var(--danger); }
+    .dot.warn { background: var(--warn); }
+    .btn {
+      background: var(--bg-card);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+      text-decoration: none;
+      display: inline-flex; align-items: center; gap: 6px;
+    }
+    .btn:hover { background: var(--bg-hover); border-color: var(--accent); }
+    .btn-primary { background: #0284c7; border-color: #38bdf8; color: #fff; }
+    .btn-primary:hover { background: #0369a1; }
+    .btn-danger { background: rgba(239,68,68,0.18); border-color: #ef4444; color: #fecaca; }
+    .btn-danger:hover { background: rgba(239,68,68,0.32); }
+    .btn-success { background: rgba(16,185,129,0.18); border-color: #10b981; color: #a7f3d0; }
+    .btn-success:hover { background: rgba(16,185,129,0.32); }
+    .grid { display: grid; gap: 16px; }
+    .grid-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    @media (max-width: 1120px) {
+      .grid-4, .grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 820px) {
+      .sidebar { position: static; width: 100%; border-right: none; border-bottom: 1px solid var(--border); }
+      body { flex-direction: column; }
+      .main { margin-left: 0; padding: 18px; }
+      .grid-4, .grid-3, .grid-2 { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: linear-gradient(180deg, rgba(16,36,58,0.92), rgba(11,26,43,0.96));
+      border: 1px solid var(--border);
+      border-radius: 13px;
+      padding: 18px;
+    }
+    .card.aws-card { border-color: rgba(245,158,11,0.4); }
+    .card.azure-card { border-color: rgba(16,185,129,0.4); }
+    .card.outage-card { border-color: rgba(239,68,68,0.75); background: linear-gradient(180deg, rgba(80,20,25,0.45), rgba(15,23,42,0.95)); }
+    .kpi-label { font-size: 11.5px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; }
+    .kpi-value { font-size: 26px; font-weight: 800; margin-top: 6px; letter-spacing: -0.02em; }
+    .kpi-sub { font-size: 12px; color: var(--muted); margin-top: 5px; }
+    .section-title { font-size: 15px; font-weight: 700; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; }
+    .badge {
+      display: inline-block; padding: 3px 9px; border-radius: 999px;
+      font-size: 11px; font-weight: 700; letter-spacing: 0.03em;
+    }
+    .b-ok { background: rgba(16,185,129,0.18); color: #6ee7b7; border: 1px solid rgba(16,185,129,0.4); }
+    .b-warn { background: rgba(245,158,11,0.18); color: #fcd34d; border: 1px solid rgba(245,158,11,0.4); }
+    .b-danger { background: rgba(239,68,68,0.2); color: #fca5a5; border: 1px solid rgba(239,68,68,0.45); }
+    .b-info { background: rgba(56,189,248,0.16); color: #7dd3fc; border: 1px solid rgba(56,189,248,0.35); }
+    .b-muted { background: rgba(148,163,184,0.14); color: #cbd5e1; border: 1px solid rgba(148,163,184,0.25); }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th {
+      text-align: left; font-size: 11px; text-transform: uppercase;
+      letter-spacing: 0.06em; color: var(--muted);
+      padding: 9px 10px; border-bottom: 1px solid var(--border);
+    }
+    td { padding: 10px; border-bottom: 1px solid rgba(30,58,95,0.45); vertical-align: middle; }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: rgba(56,189,248,0.04); }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; }
+    .form-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: end; }
+    .field { display: flex; flex-direction: column; gap: 5px; min-width: 160px; flex: 1; }
+    .field label { font-size: 11.5px; color: var(--muted); font-weight: 600; }
+    input, select, textarea {
+      background: #081524; border: 1px solid var(--border); color: var(--text);
+      padding: 8px 10px; border-radius: 7px; font-size: 13px; width: 100%;
+    }
+    input:focus, select:focus, textarea:focus { outline: none; border-color: var(--accent); }
+    .toast {
+      position: fixed; right: 24px; bottom: 24px; z-index: 99;
+      background: #0f2942; border: 1px solid var(--accent); color: #fff;
+      padding: 12px 18px; border-radius: 10px; font-size: 13px; font-weight: 600;
+      box-shadow: 0 12px 30px rgba(0,0,0,0.45);
+      display: none;
+    }
+    .timeline { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+    .t-step {
+      display: flex; gap: 12px; padding: 10px 12px;
+      background: rgba(7,17,29,0.65); border: 1px solid var(--border); border-radius: 9px;
+    }
+    .t-num {
+      width: 24px; height: 24px; border-radius: 50%; flex-shrink: 0;
+      background: rgba(56,189,248,0.2); border: 1px solid var(--accent);
+      color: var(--accent); font-size: 12px; font-weight: 700;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .progress-bar { height: 8px; background: #0a1929; border-radius: 999px; overflow: hidden; margin-top: 8px; border: 1px solid var(--border); }
+    .progress-fill { height: 100%; background: linear-gradient(90deg, #0284c7, #10b981); }
+    .arch-mini {
+      display: grid; grid-template-columns: 1fr auto 1fr; gap: 12px; align-items: center;
+      margin-top: 10px;
+    }
+    .arch-box {
+      border: 1px dashed var(--border); border-radius: 10px; padding: 12px;
+      background: rgba(7,17,29,0.55); font-size: 12px;
+    }
+    .arch-arrow { font-size: 18px; color: var(--accent); text-align: center; font-weight: 800; }
+    .runbook { white-space: pre-line; font-size: 12px; color: #cbd5e1; line-height: 1.5; background: rgba(7,17,29,0.5); padding: 10px; border-radius: 8px; border: 1px solid rgba(30,58,95,0.5); }
+    .mt-16 { margin-top: 16px; }
+    .mb-12 { margin-bottom: 12px; }
+    .flex-between { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .muted { color: var(--muted); }
+    .ok-txt { color: #6ee7b7; }
+    .warn-txt { color: #fcd34d; }
+    .danger-txt { color: #fca5a5; }
+  </style>
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="eyebrow">Capstone • Cloud Resilience</div>
+      <h1>Multi-Cloud DR &amp; Continuity</h1>
+      <div class="sub">AWS Primary ⇄ Azure Warm Standby</div>
+    </div>
+    <nav class="nav" id="nav">
+      <button data-page="overview" class="active">📊 Overview</button>
+      <button data-page="orders">🛒 Orders &amp; Inventory</button>
+      <button data-page="clouds">☁️ Cloud Status</button>
+      <button data-page="readiness">💾 Recovery Readiness</button>
+      <button data-page="drills">🚨 Recovery Drills</button>
+      <button data-page="continuity">📋 Business Continuity</button>
+      <button data-page="reports">📈 Reports &amp; Metrics</button>
+      <button data-page="costs">💰 Cost Overview</button>
+    </nav>
+    <div class="sidebar-foot">
+      <div>API Docs: <a href="/docs" target="_blank">/docs (Swagger)</a></div>
+      <div style="margin-top:4px;">Target: RTO 15m • RPO 5m</div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="topbar">
+      <div>
+        <h2 id="page-title">Overview</h2>
+        <p id="page-sub">Live multi-cloud operating environment, recovery posture, and business workload telemetry.</p>
+      </div>
+      <div class="topbar-actions">
+        <span class="pill" id="active-env-pill"><span class="dot"></span> Loading…</span>
+        <button class="btn" onclick="triggerBackup()">💾 Sync Recovery Copy</button>
+        <button class="btn" onclick="refreshAll()">↻ Refresh</button>
+      </div>
+    </div>
+
+    <div id="content"></div>
+  </main>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    const state = { page: 'overview', data: {} };
+
+    const pageMeta = {
+      overview: ['Overview', 'Live multi-cloud operating environment, recovery posture, and business workload telemetry.'],
+      orders: ['Order Management Workload (OMS)', 'Create and track customer orders across AWS/Azure failover events with real inventory deduction.'],
+      clouds: ['Cloud Status & Telemetry', 'Unified CloudAdapter health probes for AWS Primary and Microsoft Azure Warm Standby.'],
+      readiness: ['Recovery Readiness & Snapshots', 'Cross-cloud backup copies, SHA-256 integrity checksums, RPO age, and consistency validation.'],
+      drills: ['Controlled Recovery Drills', 'Simulate AWS outage, promote Azure warm standby, measure RTO/RPO, and execute failback.'],
+      continuity: ['Business Continuity Plans (BIA)', 'Critical business functions, priority tiers, ownership, recovery targets, and runbooks.'],
+      reports: ['Recovery Reports & Metrics', 'Historical RTO/RPO SLA compliance, drill trends, and downloadable audit CSV.'],
+      costs: ['Multi-Cloud Cost Overview', 'Estimated primary vs warm-standby spending and cost optimization guidance.'],
+    };
+
+    function toast(msg, isErr = false) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.style.borderColor = isErr ? '#ef4444' : '#38bdf8';
+      el.style.display = 'block';
+      clearTimeout(window.__t);
+      window.__t = setTimeout(() => el.style.display = 'none', 3800);
+    }
+
+    async function api(path, opts = {}) {
+      const res = await fetch(path, {
+        headers: { 'Content-Type': 'application/json' },
+        ...opts,
+      });
+      if (!res.ok) {
+        const text = await res.text();
+        throw new Error(text || `HTTP ${res.status}`);
+      }
+      return res.json();
+    }
+
+    function fmtSec(s) {
+      if (s === null || s === undefined) return '—';
+      if (s < 60) return `${Number(s).toFixed(1)}s`;
+      const m = Math.floor(s / 60);
+      const rem = Math.round(s % 60);
+      return `${m}m ${rem}s`;
+    }
+
+    function fmtMoney(v) {
+      return '$' + Number(v || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function badgeStatus(st) {
+      const s = (st || '').toUpperCase();
+      if (['HEALTHY','COMPLETED','VERIFIED','DELIVERED','PASS','PASSED'].includes(s)) return `<span class="badge b-ok">${s}</span>`;
+      if (['DEGRADED','WARNING','PENDING','PROCESSING','RUNNING','P1-HIGH'].includes(s)) return `<span class="badge b-warn">${s}</span>`;
+      if (['OUTAGE','FAILED','CANCELLED','P0-CRITICAL'].includes(s)) return `<span class="badge b-danger">${s}</span>`;
+      if (['CONFIRMED','SHIPPED','P2-MEDIUM'].includes(s)) return `<span class="badge b-info">${s}</span>`;
+      return `<span class="badge b-muted">${s}</span>`;
+    }
+
+    function esc(s) {
+      return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    }
+
+    document.querySelectorAll('#nav button').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#nav button').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        state.page = btn.dataset.page;
+        document.getElementById('page-title').textContent = pageMeta[state.page][0];
+        document.getElementById('page-sub').textContent = pageMeta[state.page][1];
+        render();
+      });
+    });
+
+    async function refreshAll() {
+      try {
+        const [overview, clouds, rps, exercises, orders, customers, inventory, plans, reports, costs] = await Promise.all([
+          api('/api/status/overview'),
+          api('/api/status/clouds'),
+          api('/api/status/recovery-points'),
+          api('/api/exercises'),
+          api('/api/business/orders'),
+          api('/api/business/customers'),
+          api('/api/business/inventory'),
+          api('/api/continuity/plans'),
+          api('/api/reports/summary'),
+          api('/api/status/costs'),
+        ]);
+        state.data = { overview, clouds, rps, exercises, orders, customers, inventory, plans, reports, costs };
+        updatePill();
+        render();
+      } catch (err) {
+        toast('Failed to load API data: ' + err.message, true);
+      }
+    }
+
+    function updatePill() {
+      const ov = state.data.overview;
+      if (!ov) return;
+      const isAws = ov.active_environment === 'AWS';
+      const pill = document.getElementById('active-env-pill');
+      pill.innerHTML = `<span class="dot ${isAws ? 'aws' : 'azure'}"></span> Active Traffic: <strong>${esc(ov.active_environment)}</strong>`;
+    }
+
+    async function triggerBackup() {
+      try {
+        const rp = await api('/api/status/recovery-points', { method: 'POST' });
+        toast(`Verified recovery copy created: ${rp.point_code}`);
+        await refreshAll();
+      } catch (e) { toast(e.message, true); }
+    }
+
+    async function triggerFailover() {
+      const preSync = document.getElementById('chk-presync')?.checked || false;
+      const scenario = document.getElementById('sel-scenario')?.value || 'PRIMARY_REGION_OUTAGE';
+      try {
+        const ex = await api('/api/exercises/failover', {
+          method: 'POST',
+          body: JSON.stringify({
+            scenario,
+            initiated_by: 'Capstone Operator',
+            simulate_outage: true,
+            force_backup_before_failover: preSync,
+          }),
+        });
+        toast(`Failover ${ex.exercise_code} completed in ${ex.measured_rto_seconds}s!`);
+        await refreshAll();
+      } catch (e) { toast(e.message, true); }
+    }
+
+    async function triggerFailback() {
+      try {
+        const ex = await api('/api/exercises/failback', {
+          method: 'POST',
+          body: JSON.stringify({ initiated_by: 'Capstone Operator' }),
+        });
+        toast(`Return-to-primary ${ex.exercise_code} completed in ${ex.measured_rto_seconds}s!`);
+        await refreshAll();
+      } catch (e) { toast(e.message, true); }
+    }
+
+    async function submitOrder(e) {
+      e.preventDefault();
+      const customer_id = Number(document.getElementById('ord-cust').value);
+      const inventory_id = Number(document.getElementById('ord-item').value);
+      const quantity = Number(document.getElementById('ord-qty').value);
+      try {
+        const ord = await api('/api/business/orders', {
+          method: 'POST',
+          body: JSON.stringify({ customer_id, items: [{ inventory_id, quantity }] }),
+        });
+        toast(`Order ${ord.order_number} created on ${ord.cloud_origin} (${fmtMoney(ord.total_amount)})`);
+        await refreshAll();
+      } catch (err) { toast(err.message, true); }
+    }
+
+    async function changeOrderStatus(id, status) {
+      try {
+        await api(`/api/business/orders/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status }) });
+        toast(`Order status updated to ${status}`);
+        await refreshAll();
+      } catch (err) { toast(err.message, true); }
+    }
+
+    async function validateRP(id) {
+      try {
+        const res = await api(`/api/status/recovery-points/${id}/validate`);
+        const msg = res.passed
+          ? `✅ Parity PASSED for ${res.point_code}: ${res.snapshot_orders_count} orders match.`
+          : `⚠️ Gap detected: ${res.order_gap} order(s) newer than ${res.point_code} (${fmtMoney(res.value_gap_usd)} delta).`;
+        toast(msg, !res.passed);
+      } catch (err) { toast(err.message, true); }
+    }
+
+    async function submitPlan(e) {
+      e.preventDefault();
+      const payload = {
+        plan_code: document.getElementById('pl-code').value.trim(),
+        business_function: document.getElementById('pl-func').value.trim(),
+        priority_tier: document.getElementById('pl-tier').value,
+        owner: document.getElementById('pl-owner').value.trim(),
+        rto_target_minutes: Number(document.getElementById('pl-rto').value),
+        rpo_target_minutes: Number(document.getElementById('pl-rpo').value),
+        runbook_steps: document.getElementById('pl-steps').value.trim(),
+      };
+      try {
+        await api('/api/continuity/plans', { method: 'POST', body: JSON.stringify(payload) });
+        toast(`Continuity plan ${payload.plan_code} added.`);
+        await refreshAll();
+      } catch (err) { toast(err.message, true); }
+    }
+
+    function render() {
+      const el = document.getElementById('content');
+      if (!state.data.overview) { el.innerHTML = '<div class="card">Loading framework telemetry…</div>'; return; }
+      const renderers = {
+        overview: renderOverview,
+        orders: renderOrders,
+        clouds: renderClouds,
+        readiness: renderReadiness,
+        drills: renderDrills,
+        continuity: renderContinuity,
+        reports: renderReports,
+        costs: renderCosts,
+      };
+      el.innerHTML = (renderers[state.page] || renderOverview)();
+    }
+
+    function renderOverview() {
+      const ov = state.data.overview;
+      const aws = ov.environments.find(e => e.code === 'AWS') || {};
+      const az = ov.environments.find(e => e.code === 'AZURE') || {};
+      const ex = ov.last_exercise;
+      const bm = ov.business_metrics;
+      const cons = ov.latest_consistency;
+
+      return `
+        <div class="grid grid-4">
+          <div class="card">
+            <div class="kpi-label">Active Operating Cloud</div>
+            <div class="kpi-value" style="color:${ov.active_environment==='AWS'?'var(--aws)':'var(--azure)'}">${esc(ov.active_environment)}</div>
+            <div class="kpi-sub">${esc(ov.active_environment_name)}</div>
+          </div>
+          <div class="card">
+            <div class="kpi-label">Latest Recovery Copy Age (RPO)</div>
+            <div class="kpi-value ${ov.rpo_within_target ? 'ok-txt' : 'warn-txt'}">${fmtSec(ov.latest_rpo_age_seconds)}</div>
+            <div class="kpi-sub">Target ≤ ${fmtSec(ov.target_rpo_seconds)} • ${esc(ov.latest_recovery_point || 'None')}</div>
+          </div>
+          <div class="card">
+            <div class="kpi-label">Last Measured RTO</div>
+            <div class="kpi-value ok-txt">${ex ? fmtSec(ex.measured_rto_seconds) : '—'}</div>
+            <div class="kpi-sub">Target ≤ ${fmtSec(ov.target_rto_seconds)} • ${ex ? esc(ex.exercise_code) : 'No drills yet'}</div>
+          </div>
+          <div class="card">
+            <div class="kpi-label">Business Workload Value</div>
+            <div class="kpi-value" style="color:var(--accent)">${fmtMoney(bm.total_transaction_value_usd)}</div>
+            <div class="kpi-sub">${bm.orders_count} orders • ${bm.inventory_units} units in stock</div>
+          </div>
+        </div>
+
+        <div class="grid grid-2 mt-16">
+          <div class="card ${aws.health_status==='OUTAGE'?'outage-card':'aws-card'}">
+            <div class="flex-between mb-12">
+              <div>
+                <span class="kpi-label">Cloud A • ${esc(aws.role)}</span>
+                <h3 style="margin-top:4px;">${esc(aws.name)} (${esc(aws.region)})</h3>
+              </div>
+              ${badgeStatus(aws.health_status)}
+            </div>
+            <div class="muted" style="font-size:12.5px;">
+              Services healthy: <strong>${aws.services_healthy}/${aws.services_total}</strong> •
+              Traffic: <strong>${aws.is_active_traffic ? 'ACTIVE (100%)' : 'FENCED (0%)'}</strong> •
+              Est. Cost: <strong>${fmtMoney(aws.monthly_cost_usd)}/mo</strong>
+            </div>
+            <div class="progress-bar"><div class="progress-fill" style="width:${aws.capacity_percent||0}%;background:${aws.health_status==='OUTAGE'?'var(--danger)':'var(--aws)'}"></div></div>
+            <div class="muted" style="font-size:11px;margin-top:5px;">Capacity allocation: ${aws.capacity_percent||0}%</div>
+          </div>
+
+          <div class="card azure-card">
+            <div class="flex-between mb-12">
+              <div>
+                <span class="kpi-label">Cloud B • ${esc(az.role)}</span>
+                <h3 style="margin-top:4px;">${esc(az.name)} (${esc(az.region)})</h3>
+              </div>
+              ${badgeStatus(az.health_status)}
+            </div>
+            <div class="muted" style="font-size:12.5px;">
+              Services healthy: <strong>${az.services_healthy}/${az.services_total}</strong> •
+              Traffic: <strong>${az.is_active_traffic ? 'ACTIVE (100%)' : 'WARM STANDBY (0%)'}</strong> •
+              Est. Cost: <strong>${fmtMoney(az.monthly_cost_usd)}/mo</strong>
+            </div>
+            <div class="progress-bar"><div class="progress-fill" style="width:${az.capacity_percent||0}%"></div></div>
+            <div class="muted" style="font-size:11px;margin-top:5px;">Capacity allocation: ${az.capacity_percent||0}%</div>
+          </div>
+        </div>
+
+        <div class="grid grid-2 mt-16">
+          <div class="card">
+            <div class="section-title">
+              <span>Live Architecture &amp; Recovery Flow</span>
+              <span class="badge b-info">${esc(ov.aws_connection.mode)}</span>
+            </div>
+            <div class="arch-mini">
+              <div class="arch-box">
+                <strong style="color:var(--aws)">AWS Primary</strong><br/>
+                ECS Fargate → RDS PostgreSQL<br/>S3 Versioned • CloudWatch
+              </div>
+              <div class="arch-arrow">⇄<br/><span style="font-size:10px;color:var(--muted)">Cross-Cloud<br/>Copy</span></div>
+              <div class="arch-box">
+                <strong style="color:var(--azure)">Azure Warm Standby</strong><br/>
+                Container Apps → PostgreSQL Flex<br/>Blob Storage • Azure Monitor
+              </div>
+            </div>
+            <div class="mt-16 flex-between">
+              <span class="muted" style="font-size:12px;">AWS STS: ${esc(ov.aws_connection.message)}</span>
+              <div>
+                ${ov.active_environment === 'AWS'
+                  ? `<button class="btn btn-danger" onclick="triggerFailover()">⚡ Simulate AWS Outage &amp; Failover</button>`
+                  : `<button class="btn btn-success" onclick="triggerFailback()">↩ Return to AWS Primary</button>`}
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="section-title">
+              <span>Data Consistency Parity</span>
+              ${cons ? (cons.passed ? '<span class="badge b-ok">SYNCED</span>' : '<span class="badge b-warn">DELTA DETECTED</span>') : ''}
+            </div>
+            ${cons ? `
+              <div class="grid grid-2" style="gap:10px;">
+                <div class="arch-box"><div class="muted">Orders in Snapshot</div><div style="font-size:20px;font-weight:700;">${cons.snapshot_orders_count}</div></div>
+                <div class="arch-box"><div class="muted">Live Orders</div><div style="font-size:20px;font-weight:700;">${cons.live_orders_count}</div></div>
+                <div class="arch-box"><div class="muted">Snapshot Total</div><div style="font-size:18px;font-weight:700;">${fmtMoney(cons.snapshot_order_value)}</div></div>
+                <div class="arch-box"><div class="muted">Unreplicated Gap</div><div style="font-size:18px;font-weight:700;" class="${cons.order_gap===0?'ok-txt':'warn-txt'}">${cons.order_gap} order(s)</div></div>
+              </div>
+              <p class="muted" style="font-size:12px;margin-top:10px;">SHA-256: <span class="mono">${esc(cons.checksum_sha256.slice(0,28))}…</span></p>
+            ` : '<p class="muted">No recovery point created yet.</p>'}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderOrders() {
+      const { orders, customers, inventory } = state.data;
+      return `
+        <div class="card mb-12">
+          <div class="section-title"><span>Create New Customer Order</span><span class="badge b-info">Writes to Active Cloud: ${esc(state.data.overview.active_environment)}</span></div>
+          <form class="form-row" onsubmit="submitOrder(event)">
+            <div class="field">
+              <label>Customer</label>
+              <select id="ord-cust">${customers.map(c => `<option value="${c.id}">${esc(c.name)} (${esc(c.tier)})</option>`).join('')}</select>
+            </div>
+            <div class="field">
+              <label>Inventory Item</label>
+              <select id="ord-item">${inventory.map(i => `<option value="${i.id}">${esc(i.sku)} — ${esc(i.name)} (${fmtMoney(i.unit_price)}, Stock: ${i.stock_qty})</option>`).join('')}</select>
+            </div>
+            <div class="field" style="max-width:120px;">
+              <label>Quantity</label>
+              <input id="ord-qty" type="number" min="1" value="1" required />
+            </div>
+            <button type="submit" class="btn btn-primary">+ Place Order</button>
+          </form>
+        </div>
+
+        <div class="grid grid-2">
+          <div class="card">
+            <div class="section-title"><span>Order History (${orders.length})</span></div>
+            <div style="overflow-x:auto;">
+              <table>
+                <thead><tr><th>Order #</th><th>Customer</th><th>Cloud</th><th>Total</th><th>Status</th></tr></thead>
+                <tbody>
+                  ${orders.map(o => `
+                    <tr>
+                      <td class="mono">${esc(o.order_number)}</td>
+                      <td>${esc(o.customer_name)}</td>
+                      <td><span class="badge ${o.cloud_origin==='AWS'?'b-warn':'b-ok'}">${esc(o.cloud_origin)}</span></td>
+                      <td><strong>${fmtMoney(o.total_amount)}</strong></td>
+                      <td>
+                        <select style="width:auto;padding:4px 6px;font-size:11.5px;" onchange="changeOrderStatus(${o.id}, this.value)">
+                          ${['PENDING','CONFIRMED','PROCESSING','SHIPPED','DELIVERED','CANCELLED'].map(s => `<option ${o.status===s?'selected':''}>${s}</option>`).join('')}
+                        </select>
+                      </td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="section-title"><span>Inventory Stock Ledger</span></div>
+            <div style="overflow-x:auto;">
+              <table>
+                <thead><tr><th>SKU</th><th>Product</th><th>Price</th><th>Stock</th><th>Health</th></tr></thead>
+                <tbody>
+                  ${inventory.map(i => `
+                    <tr>
+                      <td class="mono">${esc(i.sku)}</td>
+                      <td>${esc(i.name)}</td>
+                      <td>${fmtMoney(i.unit_price)}</td>
+                      <td><strong>${i.stock_qty}</strong></td>
+                      <td>${i.stock_qty <= i.reorder_level ? '<span class="badge b-warn">REORDER</span>' : '<span class="badge b-ok">OK</span>'}</td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderClouds() {
+      const { clouds } = state.data;
+      return `<div class="grid grid-2">
+        ${clouds.map(c => `
+          <div class="card ${c.health_status==='OUTAGE'?'outage-card':(c.code==='AWS'?'aws-card':'azure-card')}">
+            <div class="flex-between mb-12">
+              <div>
+                <div class="kpi-label">${esc(c.provider)} • ${esc(c.role)}</div>
+                <h3 style="margin-top:3px;">${esc(c.name)} (${esc(c.region)})</h3>
+              </div>
+              ${badgeStatus(c.health_status)}
+            </div>
+            <div class="muted" style="font-size:12px;margin-bottom:10px;">
+              Compute: ${esc(c.compute_service)} • DB: ${esc(c.database_service)}
+            </div>
+            <table>
+              <thead><tr><th>Service</th><th>Status</th><th>Latency</th><th>Mode</th></tr></thead>
+              <tbody>
+                ${c.services.map(s => `
+                  <tr>
+                    <td><strong>${esc(s.service_name)}</strong><div class="muted" style="font-size:11px;">${esc(s.details)}</div></td>
+                    <td>${badgeStatus(s.status)}</td>
+                    <td class="mono">${s.latency_ms ? s.latency_ms+'ms' : '—'}</td>
+                    <td><span class="badge ${s.mode==='LIVE'?'b-ok':'b-muted'}">${esc(s.mode)}</span></td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        `).join('')}
+      </div>`;
+    }
+
+    function renderReadiness() {
+      const { rps } = state.data;
+      return `
+        <div class="card mb-12 flex-between">
+          <div>
+            <strong>Cross-Cloud Recovery Point Generator</strong>
+            <div class="muted" style="font-size:12.5px;">Creates a SHA-256 verified JSON snapshot of orders, customers &amp; inventory. Uploads to S3 when AWS live mode is enabled.</div>
+          </div>
+          <button class="btn btn-primary" onclick="triggerBackup()">+ Create Verified Recovery Point</button>
+        </div>
+        <div class="card">
+          <div class="section-title"><span>Recovery Points (${rps.length})</span></div>
+          <div style="overflow-x:auto;">
+            <table>
+              <thead><tr><th>Code</th><th>Flow</th><th>Age</th><th>Orders / Value</th><th>SHA-256</th><th>S3</th><th>Action</th></tr></thead>
+              <tbody>
+                ${rps.map(r => `
+                  <tr>
+                    <td class="mono"><strong>${esc(r.point_code)}</strong><div class="muted" style="font-size:10.5px;">${esc(r.snapshot_type)}</div></td>
+                    <td>${esc(r.source_cloud)} → ${esc(r.target_cloud)}</td>
+                    <td><span class="${r.age_seconds <= 300 ? 'ok-txt' : 'warn-txt'}">${fmtSec(r.age_seconds)}</span></td>
+                    <td>${r.orders_count} orders • ${fmtMoney(r.total_order_value)}</td>
+                    <td class="mono">${esc(r.checksum_sha256.slice(0,12))}…</td>
+                    <td>${r.s3_uploaded ? '<span class="badge b-ok">LIVE S3</span>' : '<span class="badge b-muted">LOCAL</span>'}</td>
+                    <td><button class="btn" style="padding:5px 10px;font-size:11.5px;" onclick="validateRP(${r.id})">Validate</button></td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderDrills() {
+      const { exercises, overview } = state.data;
+      return `
+        <div class="card mb-12">
+          <div class="section-title"><span>Launch Controlled Recovery Exercise</span><span class="badge b-info">Current Active: ${esc(overview.active_environment)}</span></div>
+          <div class="form-row">
+            <div class="field">
+              <label>Outage Scenario</label>
+              <select id="sel-scenario">
+                <option value="PRIMARY_REGION_OUTAGE">AWS Primary Region Outage (ap-south-1)</option>
+                <option value="RDS_PRIMARY_FAILURE">Amazon RDS PostgreSQL Primary Failure</option>
+                <option value="ECS_CLUSTER_DEGRADATION">ECS Fargate Service Degradation</option>
+              </select>
+            </div>
+            <label style="display:flex;align-items:center;gap:7px;font-size:12.5px;color:var(--muted);padding-bottom:8px;">
+              <input id="chk-presync" type="checkbox" style="width:auto;" /> Run pre-failover sync (zero data loss)
+            </label>
+            <button class="btn btn-danger" onclick="triggerFailover()">⚡ Simulate AWS Outage &amp; Failover</button>
+            <button class="btn btn-success" onclick="triggerFailback()">↩ Return to AWS Primary</button>
+          </div>
+        </div>
+
+        <div class="grid grid-1">
+          ${exercises.map(ex => `
+            <div class="card">
+              <div class="flex-between">
+                <div>
+                  <span class="mono muted">${esc(ex.exercise_code)} • ${esc(ex.exercise_type)}</span>
+                  <h3 style="margin-top:3px;">${esc(ex.title)}</h3>
+                </div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                  <span class="badge ${ex.rto_met?'b-ok':'b-danger'}">RTO: ${ex.measured_rto_seconds}s / ${ex.target_rto_seconds}s</span>
+                  <span class="badge ${ex.rpo_met?'b-ok':'b-warn'}">RPO: ${ex.measured_rpo_seconds}s / ${ex.target_rpo_seconds}s</span>
+                  <span class="badge ${ex.validation_passed?'b-ok':'b-warn'}">${ex.validation_passed ? 'DATA VERIFIED' : 'GAP: '+ex.data_loss_orders+' ORDER(S)'}</span>
+                </div>
+              </div>
+              <p class="muted" style="font-size:12.5px;margin-top:8px;">${esc(ex.summary)}</p>
+              <div class="timeline">
+                ${(ex.events || []).map(ev => `
+                  <div class="t-step">
+                    <div class="t-num">${ev.step_order}</div>
+                    <div style="flex:1;">
+                      <div class="flex-between"><strong>${esc(ev.phase)}</strong><span class="mono muted">${ev.duration_ms}ms • ${esc(ev.status)}</span></div>
+                      <div style="font-size:12.5px;color:#cbd5e1;margin-top:2px;">${esc(ev.message)}</div>
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    function renderContinuity() {
+      const { plans } = state.data;
+      return `
+        <div class="grid grid-2 mb-12">
+          ${plans.map(p => `
+            <div class="card">
+              <div class="flex-between mb-12">
+                <div>
+                  <span class="mono muted">${esc(p.plan_code)}</span>
+                  <h3 style="margin-top:3px;">${esc(p.business_function)}</h3>
+                </div>
+                ${badgeStatus(p.priority_tier)}
+              </div>
+              <div class="muted" style="font-size:12px;margin-bottom:8px;">
+                Owner: <strong>${esc(p.owner)}</strong> • RTO: <strong>${p.rto_target_minutes}m</strong> • RPO: <strong>${p.rpo_target_minutes}m</strong>
+              </div>
+              <div class="runbook">${esc(p.runbook_steps)}</div>
+              <div class="muted" style="font-size:11.5px;margin-top:8px;">Comms: ${esc(p.communication_channel)}</div>
+            </div>
+          `).join('')}
+        </div>
+        <div class="card">
+          <div class="section-title"><span>Add Continuity Plan (BIA Function)</span></div>
+          <form onsubmit="submitPlan(event)">
+            <div class="form-row">
+              <div class="field" style="max-width:130px;"><label>Plan Code</label><input id="pl-code" placeholder="BCP-005" required /></div>
+              <div class="field"><label>Business Function</label><input id="pl-func" placeholder="Customer Billing Portal" required /></div>
+              <div class="field" style="max-width:150px;"><label>Priority</label><select id="pl-tier"><option>P0-Critical</option><option>P1-High</option><option>P2-Medium</option></select></div>
+              <div class="field"><label>Owner</label><input id="pl-owner" placeholder="Platform Lead" required /></div>
+              <div class="field" style="max-width:100px;"><label>RTO (min)</label><input id="pl-rto" type="number" min="1" value="15" required /></div>
+              <div class="field" style="max-width:100px;"><label>RPO (min)</label><input id="pl-rpo" type="number" min="0" value="5" required /></div>
+            </div>
+            <div class="field" style="margin-top:10px;"><label>Runbook Steps</label><textarea id="pl-steps" rows="2" placeholder="1. Detect outage..." required></textarea></div>
+            <button class="btn btn-primary" style="margin-top:10px;" type="submit">+ Save Continuity Plan</button>
+          </form>
+        </div>
+      `;
+    }
+
+    function renderReports() {
+      const rep = state.data.reports;
+      const trend = rep.trend || [];
+      const maxRto = Math.max(10, ...trend.map(t => t.measured_rto_seconds));
+      const bars = trend.map((t, i) => {
+        const h = Math.max(8, Math.round((t.measured_rto_seconds / maxRto) * 140));
+        const x = 40 + i * 95;
+        const y = 170 - h;
+        const color = t.exercise_type === 'FAILBACK' ? '#10b981' : '#38bdf8';
+        return `
+          <rect x="${x}" y="${y}" width="52" height="${h}" rx="5" fill="${color}" opacity="0.88" />
+          <text x="${x+26}" y="${y-6}" text-anchor="middle" fill="#e6f0fa" font-size="11">${t.measured_rto_seconds}s</text>
+          <text x="${x+26}" y="190" text-anchor="middle" fill="#8aa4c2" font-size="10">${esc(t.exercise_code.slice(-5))}</text>
+        `;
+      }).join('');
+      const svgW = Math.max(460, 80 + trend.length * 95);
+
+      return `
+        <div class="grid grid-4 mb-12">
+          <div class="card"><div class="kpi-label">Total Exercises</div><div class="kpi-value">${rep.total_exercises}</div><div class="kpi-sub">Recorded DR drills</div></div>
+          <div class="card"><div class="kpi-label">RTO Compliance</div><div class="kpi-value ok-txt">${rep.rto_compliance_percent}%</div><div class="kpi-sub">Avg: ${fmtSec(rep.avg_rto_seconds)}</div></div>
+          <div class="card"><div class="kpi-label">RPO Compliance</div><div class="kpi-value ok-txt">${rep.rpo_compliance_percent}%</div><div class="kpi-sub">Avg: ${fmtSec(rep.avg_rpo_seconds)}</div></div>
+          <div class="card"><div class="kpi-label">Total Order Gap</div><div class="kpi-value ${rep.total_data_loss_orders===0?'ok-txt':'warn-txt'}">${rep.total_data_loss_orders}</div><div class="kpi-sub">Across all drills</div></div>
+        </div>
+        <div class="card">
+          <div class="section-title">
+            <span>Measured RTO Across Exercises (seconds)</span>
+            <a class="btn btn-primary" href="/api/reports/export/csv">⬇ Export CSV Audit Report</a>
+          </div>
+          <div style="overflow-x:auto;">
+            <svg width="${svgW}" height="210" viewBox="0 0 ${svgW} 210">
+              <line x1="25" y1="170" x2="${svgW-10}" y2="170" stroke="#1e3a5f" stroke-width="1"/>
+              ${bars}
+            </svg>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderCosts() {
+      const c = state.data.costs;
+      return `
+        <div class="grid grid-3 mb-12">
+          <div class="card"><div class="kpi-label">Combined Warm-Standby Spend</div><div class="kpi-value" style="color:var(--accent)">${fmtMoney(c.total_monthly_usd)}/mo</div><div class="kpi-sub">AWS Primary + Azure Standby</div></div>
+          <div class="card"><div class="kpi-label">Est. Active-Active Spend</div><div class="kpi-value muted">${fmtMoney(c.active_active_estimated_usd)}/mo</div><div class="kpi-sub">Dual full-capacity baseline</div></div>
+          <div class="card"><div class="kpi-label">Warm-Standby Savings</div><div class="kpi-value ok-txt">${fmtMoney(c.estimated_savings_vs_active_active_usd)}/mo</div><div class="kpi-sub">Standby share: ${c.warm_standby_ratio_percent}% of total</div></div>
+        </div>
+        <div class="grid grid-2 mb-12">
+          ${c.providers.map(p => `
+            <div class="card ${p.provider==='AWS'?'aws-card':'azure-card'}">
+              <div class="section-title"><span>${esc(p.provider)} (${esc(p.role)})</span><strong>${fmtMoney(p.total_monthly_usd)}/mo</strong></div>
+              <table>
+                <thead><tr><th>Resource</th><th style="text-align:right;">Monthly USD</th></tr></thead>
+                <tbody>
+                  ${p.breakdown.map(b => `<tr><td>${esc(b.service)}</td><td style="text-align:right;" class="mono">${fmtMoney(b.monthly_usd)}</td></tr>`).join('')}
+                </tbody>
+              </table>
+            </div>
+          `).join('')}
+        </div>
+        <div class="card">
+          <div class="section-title"><span>Cost Optimization Recommendations</span></div>
+          <ul style="padding-left:20px;line-height:1.9;color:#cbd5e1;font-size:13px;">
+            ${c.optimization_tips.map(t => `<li>${esc(t)}</li>`).join('')}
+          </ul>
+        </div>
+      `;
+    }
+
+    refreshAll();
+  </script>
+</body>
+</html>

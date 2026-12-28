@@ -1,0 +1,5 @@
+azure_location    = "centralindia"
+project_prefix    = "mcdr-standby"
+db_admin_username = "dradmin"
+# Pass db_admin_password via environment variable:
+# $env:TF_VAR_db_admin_password = "YourStrongPasswordHere!"

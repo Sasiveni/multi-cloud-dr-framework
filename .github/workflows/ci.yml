@@ -1,0 +1,70 @@
+name: Multi-Cloud DR Framework CI
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+
+jobs:
+  backend-tests:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install backend dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+      - name: Run pytest suite
+        run: pytest -v
+
+  frontend-build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Install dependencies
+        run: npm ci || npm install
+      - name: Type check & production build
+        run: npm run build
+
+  terraform-validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.9.8"
+      - name: Validate AWS Terraform
+        working-directory: infra/terraform/aws
+        run: |
+          terraform init -backend=false
+          terraform validate
+      - name: Validate Azure Terraform
+        working-directory: infra/terraform/azure
+        run: |
+          terraform init -backend=false
+          terraform validate
+
+  secret-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ensure no AWS access keys are committed
+        run: |
+          if grep -rnE "AKIA[0-9A-Z]{16}" --exclude-dir=.git --exclude="*.example" .; then
+            echo "ERROR: Potential AWS Access Key found in repository!"
+            exit 1
+          fi
+          echo "Secret scan passed."
