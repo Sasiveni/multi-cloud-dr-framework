@@ -31,19 +31,28 @@ try {
     }
 
     Write-Host "`nChecking GitHub CLI login..." -ForegroundColor Yellow
-    gh auth status
-    if ($LASTEXITCODE -ne 0) {
+    $ErrorActionPreference = "Continue"
+    $null = gh auth status 2>&1
+    $ghExit = $LASTEXITCODE
+    $ErrorActionPreference = "Stop"
+    if ($ghExit -ne 0) {
         Write-Host "Not signed into GitHub CLI. Launching 'gh auth login'..." -ForegroundColor Yellow
         gh auth login
     }
 
-    $visibility = if ($Public) { "--public" } else { "--public" }
-    $remoteExists = git remote get-url origin 2>$null
-    if (-not $remoteExists) {
+    $visibility = "--public"
+    $remotes = @(git remote)
+    if ($remotes -notcontains "origin") {
         Write-Host "Creating GitHub repo https://github.com/$GitHubUser/$RepoName and pushing..." -ForegroundColor Cyan
         gh repo create "$GitHubUser/$RepoName" $visibility --source=. --remote=origin --push
+        if ($LASTEXITCODE -ne 0) {
+            Write-Host "If repo already exists on GitHub, adding origin and pushing..." -ForegroundColor Yellow
+            git remote add origin "https://github.com/$GitHubUser/$RepoName.git"
+            git push -u origin main
+        }
     } else {
-        Write-Host "Pushing to existing origin: $remoteExists" -ForegroundColor Cyan
+        $remoteUrl = git remote get-url origin
+        Write-Host "Pushing to existing origin: $remoteUrl" -ForegroundColor Cyan
         git push -u origin main
     }
 
